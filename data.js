@@ -1,0 +1,86 @@
+// Single source of site content. Add or edit resources here only.
+// Item: { id, title, source, type: video|article|link|card, url, mins, why, qs, img, yt, start, end }
+//   article = rendered in an iframe; link = site blocks framing, so it opens in a new tab.
+
+const RAG_VIDEO = 'sVcwVQRHIc8';
+const RAG_VIDEO_END = 9191;
+
+// [start seconds, title, why, questions]
+const EPISODES = [
+  [0, 'Overview：RAG 全貌', '先看懂整張地圖：索引、檢索、生成三步。', ['Indexing → retrieval → generation 三段，各自的輸入和輸出是什麼？']],
+  [353, 'Indexing：把文件變成可以搜尋的東西', '文件怎麼切塊、變成向量、存起來。', ['這一步的輸入和輸出是什麼？']],
+  [640, 'Retrieval：找出相關的段落', '問題也變成向量，再找最接近的段落。', ['這一步的輸入和輸出是什麼？']],
+  [952, 'Generation：根據資料回答', '把找到的段落放進 prompt，讓模型回答。', ['這一步的輸入和輸出是什麼？']],
+  [1334, 'Multi-Query：一個問題換幾種問法', '使用者問得不好時，多問幾種版本再一起找。', ['Multi-query 在解決什麼問題？']],
+  [1700, 'RAG Fusion：合併多份排名', '多種問法各有一份結果，用 RRF 合成一份排名。', ['RAG-Fusion 和 multi-query 差在哪？', 'RRF 怎麼合併排名？']],
+  [2037, 'Decomposition：大問題拆成小問題', '複雜的問題先拆開，再逐一解決。', ['什麼樣的問題適合拆開？']],
+  [2431, 'Step Back：先退一步問大方向', '先問更抽象的問題，拿到背景知識再回答。', ['它和 decomposition 的方向有什麼不同？']],
+  [2844, 'HyDE：先編一個假答案再去找', '用假設的答案去搜尋，常常比用問題搜尋更接近文件。', ['HyDE 在解決什麼問題？']],
+  [3127, 'Routing：把問題送到對的地方', '決定該查哪個資料庫、用哪個 prompt。', ['Routing 是什麼？什麼情況需要它？']],
+  [3548, 'Query Construction：自然語言變查詢條件', '把「去年的影片」變成真正的 metadata 篩選。', ['它和 text-to-SQL 哪裡像？']],
+  [3905, 'Multi Representation：用摘要找、用全文答', '搜尋用的內容和給模型看的內容可以不一樣。', ['為什麼要把搜尋用的和回答用的內容分開？']],
+  [4299, 'RAPTOR：一層一層往上做摘要', '把文件摘要成樹狀，大問題小問題都找得到。', ['它適合回答哪一種問題？']],
+  [4759, 'ColBERT：每個 token 都留一個向量', '比「一段文字一個向量」更細的比對方式。', ['它比一般 embedding 多花了什麼成本？']],
+  [5192, 'CRAG：找錯了就自己修正', '先檢查找到的資料有沒有用，沒用就換方法找。', ['模型怎麼判斷找到的資料不夠好？']],
+  [6249, 'Adaptive RAG：看問題決定怎麼做', '簡單的問題走捷徑，難的問題多跑幾步。', ['它和固定流程的 RAG 差在哪？']],
+  [7922, 'RAG 的未來', 'Context 越來越長，RAG 還需要嗎？', ['Long context 會取代 RAG 嗎？你的看法是？']],
+];
+
+const ARTICLES = [
+  { id: 'not-vector', title: 'RAG 不等於向量搜尋', source: 'ihower', type: 'article', mins: 20, url: 'https://blog.aihao.tw/2026/02/19/rag-not-vector-search/', img: 'https://blog.aihao.tw/assets/images/rag-not-vector-search.png', why: '破除「RAG 就是向量資料庫」的迷思。', qs: ['除了向量搜尋，RAG 還可以用哪些檢索方式？'] },
+  { id: 'parsing', title: '瓶頸在文件解析', source: 'ihower', type: 'article', mins: 20, url: 'https://blog.aihao.tw/2026/07/26/beyond-rag-llamaindex-workshop/', img: 'https://blog.aihao.tw/assets/images/beyond-rag-llamaindex/cover.png', why: '實務上最常卡的是文件解析，不是模型。', qs: ['為什麼說文件解析是瓶頸？', '爬網頁時，HTML 要清掉哪些東西？'] },
+  { id: 'chunking', title: 'Evaluating Chunking Strategies', source: 'Chroma', type: 'article', mins: 30, url: 'https://www.trychroma.com/research/evaluating-chunking', img: 'https://www.trychroma.com/img/evaluating_chunking/card.png', why: '用數據說明 chunking 策略的影響；預設參數常常很差。', qs: ['他們用什麼指標評估 chunking？', 'Chunk 大小和 overlap 怎麼影響結果？預設值有什麼問題？', '中文部落格文章，用標題切分好，還是用固定長度切分好？'] },
+  { id: 'contextual', title: 'Contextual Retrieval', source: 'Anthropic', type: 'link', mins: 30, url: 'https://www.anthropic.com/engineering/contextual-retrieval', img: 'https://assets.claude.com/e81642c949d3942e998d6ba331abf4074dd5050a.jpg', why: '一次看懂 embedding + BM25 + rerank 怎麼疊加，附具體數字（失敗率 5.7% → 加 BM25 後 2.9% → 再加 rerank 後 1.9%）。', qs: ['Contextual embedding 是什麼？成本在哪？', 'Embedding + BM25 + rerank 三者疊加，各自降低了多少失敗率？'] },
+  { id: 'rerankers', title: 'Rerankers and Two-Stage Retrieval', source: 'Pinecone', type: 'article', mins: 20, url: 'https://www.pinecone.io/learn/series/rag/rerankers/', img: 'https://www.pinecone.io/api/og/?title=Rerankers%20and%20Two-Stage%20Retrieval&category=Learn', why: 'Bi-encoder 和 cross-encoder 的差別，以及為什麼要分兩階段。', qs: ['Bi-encoder 和 cross-encoder 的差別？', '為什麼要分兩階段，而不是全部都用 cross-encoder？'] },
+  { id: 'hybrid', title: 'Hybrid Search（pgvector + RRF）', source: 'Supabase', type: 'link', mins: 20, url: 'https://supabase.com/docs/guides/ai/hybrid-search', why: '用 Postgres 實作 hybrid search 的範本，會 SQL 就看得懂。', qs: ['RRF 的 SQL：1 / (k + rank) 中的 k 有什麼作用？', 'Postgres 內建的全文檢索遇到中文會有什麼問題？（提示：斷詞）'] },
+  { id: 'evals-faq', title: 'AI Evals FAQ（挑著讀）', source: 'Hamel Husain & Shreya Shankar', type: 'article', mins: 40, url: 'https://hamel.dev/blog/posts/evals-faq/', img: 'https://hamel.dev/blog/posts/evals-faq/images/eval_faq-social.jpg', why: '教你怎麼從 trace 找出 failure mode。', qs: ['怎麼從 trace 找出 failure mode？', '為什麼他不建議一開始就用通用的指標？'] },
+  { id: 'search-frontier', title: 'AI 搜尋前沿技術總覽', source: 'ihower', type: 'article', mins: 20, url: 'https://blog.aihao.tw/2026/08/25/new-frontier-ai-search/', img: 'https://blog.aihao.tw/assets/images/new-frontier-ai-search/cover.jpg', why: '哪些該做、哪些先知道就好。', qs: ['哪些技術值得先做？選一個你最想試的。'] },
+];
+
+const LLM = [
+  { id: 'attention-3b1b', title: 'Attention，用看的就懂', source: '3Blue1Brown', type: 'video', yt: 'eMlx5fFNoYc', mins: 26, why: '最清楚的視覺化解釋，先建立直覺。', qs: ['Q、K、V 各自在做什麼？'] },
+  { id: 'attention-lee-1', title: '自注意力機制（上）', source: '李宏毅', type: 'video', yt: 'hYdO9CscNes', mins: 28, why: '中文講解，可以和 3Blue1Brown 擇一。', qs: ['Self-attention 的輸入和輸出是什麼？'] },
+  { id: 'attention-lee-2', title: '自注意力機制（下）', source: '李宏毅', type: 'video', yt: 'gmsMY5kc-zw', mins: 46, why: '接續上集，講到 multi-head 和 positional encoding。', qs: ['為什麼需要 multi-head？', '為什麼需要 positional encoding？'] },
+  { id: 'illustrated', title: 'The Illustrated Transformer', source: 'Jay Alammar', type: 'article', mins: 40, url: 'https://jalammar.github.io/illustrated-transformer/', why: '讀論文前的圖解導覽。', qs: ['為什麼要除以 √d_k？'] },
+  { id: 'paper', title: 'Attention Is All You Need', source: 'Vaswani et al., 2017', type: 'article', url: 'https://arxiv.org/html/1706.03762', why: '論文本人。先看過前面的再來讀。', qs: ['為什麼 Transformer 能取代 RNN？'] },
+];
+
+const EXTRAS = [
+  { id: 'x-hybrid-zh', title: '中文 RAG 怎麼做好 Hybrid Search？', source: 'iThome', type: 'link', url: 'https://ithelp.ithome.com.tw/articles/10407666', why: '中文 BM25 要先斷詞，做中文 RAG 一定會遇到。' },
+  { id: 'x-codelab', title: '進階 RAG 方法（實作）', source: 'Google Codelab', type: 'link', url: 'https://codelabs.developers.google.com/codelabs/production-ready-ai-with-gc/8-advanced-rag-methods/advanced-rag-methods?hl=zh-tw', why: 'Chunking、reranker、query 轉換，有實作。' },
+  { id: 'x-agent-evals', title: 'Agent Eval 怎麼做？', source: 'ihower', type: 'article', url: 'https://blog.aihao.tw/2026/08/22/agent-evals-two-approaches/', img: 'https://blog.aihao.tw/assets/images/agent-evals-two-approaches.png', why: '兩大方法論的交鋒與共識。' },
+  { id: 'x-evals-mistakes', title: 'Evals 自動化的三個常見錯誤', source: 'ihower', type: 'article', url: 'https://blog.aihao.tw/2026/08/24/automate-ai-evals-correctly/', img: 'https://blog.aihao.tw/assets/images/automate-ai-evals-correctly/cover.jpg', why: 'Shreya Shankar 演講整理。' },
+  { id: 'x-ragas', title: 'RAG evaluation with Ragas', source: 'DataCamp', type: 'link', url: 'https://www.datacamp.com/tutorial/rag-evaluation-with-ragas', why: '用 Ragas 評估 RAG 的教學。' },
+  { id: 'x-semantic', title: 'Is Semantic Chunking Worth It?', source: 'arXiv', type: 'article', url: 'https://arxiv.org/html/2410.13070v1', why: '語意切分的成本划算嗎？' },
+  { id: 'x-agentic', title: 'Agentic RAG', source: 'LangGraph', type: 'link', url: 'https://docs.langchain.com/oss/python/langgraph/agentic-rag', why: '官方教學：讓模型自己決定要不要檢索。' },
+  { id: 'x-graphrag', title: 'GraphRAG 論文', source: 'Microsoft', type: 'article', url: 'https://arxiv.org/html/2404.16130', why: 'From Local to Global：回答「整批文件在講什麼」。' },
+  { id: 'x-code', title: 'rag-from-scratch 程式碼', source: 'GitHub', type: 'link', url: 'https://github.com/langchain-ai/rag-from-scratch', why: '17 集影片的配套 notebook。' },
+  { id: 'x-jason', title: 'Systematically Improving Your RAG', source: 'Jason Liu', type: 'article', url: 'https://jxnl.co/writing/2024/05/22/systematically-improving-your-rag/', why: '用資料和 eval 驅動的改善方法論。' },
+  { id: 'x-course', title: 'RAG 完整課程', source: 'DeepLearning.AI', type: 'link', url: 'https://www.deeplearning.ai/courses/retrieval-augmented-generation', why: '約 26 小時，第一個模組免費。想深入再看。' },
+];
+
+const INTERVIEW = [
+  {"title": "Chunking", "qEn": "How do you choose a chunking strategy?", "aEn": "It depends on the documents and the questions. I start with a simple recursive splitter, around 300 to 500 tokens with some overlap. I keep structure like headings, so each chunk has context. Then I measure retrieval recall on a test set. Semantic chunking costs more, and studies show the gain is not always worth it. So I only change the strategy when the eval shows a problem.", "qZh": "你怎麼選 chunking 策略？", "aZh": "取決於文件和問題的類型。我會先用簡單的遞迴切分，大約 300–500 tokens，加一點重疊。保留標題之類的結構，讓每個 chunk 都帶有上下文。接著在測試集上量 retrieval recall。語意切分成本比較高，研究也顯示效果不一定值得，所以只有 eval 顯示有問題時，我才會換策略。", "links": [["Chroma 報告", "https://research.trychroma.com/evaluating-chunking"], ["Is Semantic Chunking Worth the Computational Cost?（arXiv）", "https://arxiv.org/html/2410.13070v1"]]},
+  {"title": "Hybrid Search 與 RRF", "qEn": "What is hybrid search, and why use it?", "aEn": "Hybrid search runs keyword search, like BM25, and vector search together. Vector search is good at meaning. Keyword search is good at exact terms, like product codes or names. I merge the two ranked lists with Reciprocal Rank Fusion. RRF uses ranks, not scores, so I don't need to normalize two different score scales.", "qZh": "什麼是 hybrid search？為什麼要用？", "aZh": "Hybrid search 是同時跑關鍵字檢索（例如 BM25）和向量檢索。向量檢索擅長抓語意，關鍵字檢索擅長抓精確的詞，例如產品型號或人名。我用 Reciprocal Rank Fusion 合併兩邊的排名。RRF 只看名次、不看分數，所以不用把兩種尺度不同的分數做正規化。", "links": [["Supabase hybrid search", "https://supabase.com/docs/guides/ai/hybrid-search"], ["iThome：中文 RAG 怎麼做好 Hybrid Search？", "https://ithelp.ithome.com.tw/articles/10407666"]]},
+  {"title": "Reranking", "qEn": "Why add a reranker? What is the trade-off?", "aEn": "An embedding model encodes the query and the document separately, so it is fast but less accurate. A reranker is a cross-encoder. It reads the query and the document together, so it is more accurate but slower. So I use two stages. First, I retrieve maybe 50 candidates quickly. Then the reranker picks the top 5. The trade-off is extra latency and cost.", "qZh": "為什麼要加 reranker？取捨是什麼？", "aZh": "Embedding 模型把 query 和文件分開編碼，速度快但比較不準。Reranker 是 cross-encoder，會把 query 和文件放在一起讀，比較準但比較慢。所以分兩階段：先快速撈大約 50 個候選，再讓 reranker 挑出前 5 名。代價是多了延遲和成本。", "links": [["Pinecone rerankers", "https://www.pinecone.io/learn/series/rag/rerankers/"]]},
+  {"title": "RAG 評估", "qEn": "How do you evaluate a RAG system?", "aEn": "I evaluate retrieval and generation separately. For retrieval, I use a labeled question set and measure recall and precision of the retrieved chunks. For generation, I check faithfulness, which means the answer is supported by the context, and answer relevance. I use an LLM judge, but I first check that it agrees with my own labels. I also read real traces to find failure modes.", "qZh": "你怎麼評估一個 RAG 系統？", "aZh": "我會把檢索和生成分開評估。檢索的部分，用標註好的問題集量撈回來的 chunk 的 recall 和 precision。生成的部分，看 faithfulness（答案有沒有根據 context）和 answer relevance。我會用 LLM 當評審，但會先確認它的判斷和我自己的標註一致。另外也會讀真實的 trace，找出失敗模式。", "links": [["Hamel evals FAQ", "https://hamel.dev/blog/posts/evals-faq/"], ["DataCamp：RAG evaluation with Ragas", "https://www.datacamp.com/tutorial/rag-evaluation-with-ragas"], ["ihower：Evals 自動化的三個常見錯誤", "https://blog.aihao.tw/2026/08/24/automate-ai-evals-correctly/"]]},
+  {"title": "文件解析", "qEn": "What is the hardest part of RAG in production?", "aEn": "Often it is document parsing, not the model. Real documents have tables, PDFs, headers, and images. If parsing breaks a table, retrieval cannot fix it later. So I check parsed output by eye early, and I keep metadata like the title, source, and date with each chunk.", "qZh": "RAG 上線後最難的部分是什麼？", "aZh": "很多時候是文件解析，而不是模型。真實的文件有表格、PDF、頁首、圖片。如果解析時把表格弄壞了，後面的檢索也救不回來。所以我會在早期親自看過解析結果，並在每個 chunk 上保留標題、來源、日期等 metadata。", "links": [["ihower：瓶頸在文件解析", "https://blog.aihao.tw/2026/07/26/beyond-rag-llamaindex-workshop/"]]},
+  {"title": "RAG、Fine-tuning、Long Context 怎麼選", "qEn": "When do you use RAG instead of fine-tuning or long context?", "aEn": "RAG is for knowledge that changes often or needs citations. Fine-tuning is for style, format, or a special task, not for adding facts. Long context works for a few documents, but it is expensive and slow at scale. In practice I often combine them, for example RAG with a long-context model.", "qZh": "什麼時候用 RAG，而不是 fine-tuning 或 long context？", "aZh": "RAG 適合經常變動、或需要附引用來源的知識。Fine-tuning 適合調整風格、格式或特定任務，不適合拿來加知識。Long context 在文件少的時候可行，但規模一大就又貴又慢。實務上常常混合使用，例如 RAG 搭配長 context 的模型。", "links": []},
+  {"title": "Agentic RAG", "qEn": "What is agentic RAG, and when is it worth it?", "aEn": "In normal RAG, we always retrieve once and then answer. In agentic RAG, the model decides. It can skip retrieval, rewrite the query, retrieve again, or check its own answer. It helps with complex or multi-step questions. But it adds latency and is harder to debug, so I use it only when simple RAG fails on those questions.", "qZh": "什麼是 agentic RAG？什麼時候值得用？", "aZh": "一般的 RAG 固定先檢索一次再回答。Agentic RAG 則由模型自己決定：可以不檢索、改寫 query、再檢索一次，或檢查自己的答案。它對複雜或需要多步驟的問題有幫助，但會增加延遲，也比較難除錯，所以只有簡單的 RAG 在這類問題上失敗時，我才會用。", "links": [["LangGraph 官方：Agentic RAG", "https://docs.langchain.com/oss/python/langgraph/agentic-rag"]]},
+  {"title": "GraphRAG", "qEn": "What problem does GraphRAG solve?", "aEn": "Normal RAG is good at local questions, where the answer is in a few chunks. It is bad at global questions, like \"What are the main themes in all these documents?\" GraphRAG uses an LLM to build an entity graph and summaries of related groups. Then it answers from those summaries. The cost is that indexing is expensive.", "qZh": "GraphRAG 解決什麼問題？", "aZh": "一般的 RAG 擅長局部問題，也就是答案只在少數幾個 chunk 裡。但它不擅長全域問題，例如「這些文件的主要主題是什麼？」GraphRAG 用 LLM 建立實體關係圖，並幫相關的群組寫摘要，再根據這些摘要回答。代價是建索引很貴。", "links": [["Microsoft：From Local to Global（GraphRAG 論文）", "https://arxiv.org/abs/2404.16130"]]},
+  {"title": "幻覺（Hallucination）", "qEn": "How do you reduce hallucination in a RAG system?", "aEn": "First, improve retrieval, because many hallucinations come from missing context. Second, tell the model to answer only from the context, and to say \"I don't know\" when the context is not enough. Third, show citations, so users can check. Finally, measure faithfulness in the eval set.", "qZh": "怎麼降低 RAG 系統的幻覺？", "aZh": "第一，先改善檢索，因為很多幻覺來自 context 裡缺資料。第二，要求模型只根據 context 回答，資料不足時就說「不知道」。第三，附上引用來源，讓使用者可以查證。最後，在 eval 集上量 faithfulness。", "links": []}
+];
+
+const SECTIONS = [
+  { id: 'video', title: 'RAG From Scratch', sub: '17 小集，大多 5–7 分鐘', hue: 12, main: true,
+    items: EPISODES.map(([start, title, why, qs], i) => {
+      const end = EPISODES[i + 1]?.[0];
+      return { id: `e${i + 1}`, title, why, qs, type: 'video', source: 'Lance Martin（freeCodeCamp）',
+        yt: RAG_VIDEO, start, end, mins: Math.round(((end ?? RAG_VIDEO_END) - start) / 60) };
+    }) },
+  { id: 'articles', title: '關鍵文章', sub: '一篇解決一個環節', hue: 265, main: true, items: ARTICLES },
+  { id: 'interview', title: '面試翻卡', sub: '先自己講一次，再翻答案', hue: 160, main: true,
+    items: INTERVIEW.map((c, i) => ({ ...c, id: `q${i + 1}`, type: 'card', source: '面試翻卡', mins: 2, why: c.qZh })) },
+  { id: 'llm', title: 'LLM 基礎', sub: '從直覺到論文', hue: 210, main: true, items: LLM },
+  { id: 'extras', title: '選讀', sub: '有興趣再看', hue: 320, main: false, items: EXTRAS },
+];

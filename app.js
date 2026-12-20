@@ -4,7 +4,7 @@ const app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
 // ---------- content index ----------
-const ALL = SECTIONS.flatMap(s => s.items.map((item, i) => Object.assign(item, { sec: s, no: i + 1 })));
+const ALL = SECTIONS.flatMap(s => s.items.map((item, i) => Object.assign(item, { sec: s, no: i + 1, hook: HOOKS[item.id], quiz: QUIZ[item.id] })));
 const MAIN = ALL.filter(i => i.sec.main);
 const byId = Object.assign(Object.create(null), Object.fromEntries(ALL.map(i => [i.id, i])));
 const TYPE = { video: '影片', article: '文章', link: '文章', card: '翻卡' };
@@ -63,7 +63,7 @@ function poster(i) {
     ${watched(i) ? `<span class="bar"><i style="width:${watched(i)}%"></i></span>` : ''}
   </span>`;
 }
-const card = i => `<a class="card" href="#/watch/${i.id}">${poster(i)}<b>${esc(i.title)}</b><small>${esc(meta(i))}</small></a>`;
+const card = i => `<a class="card" href="#/watch/${i.id}"${i.hook ? ` title="${esc(i.hook)}"` : ''}>${poster(i)}<b>${esc(i.title)}</b><small>${esc(meta(i))}</small></a>`;
 const row = (title, sub, items) => `<section class="row">
   <h2>${esc(title)} <small>${esc(sub)}</small></h2>
   <div class="track-wrap">
@@ -90,7 +90,7 @@ function home() {
       <div class="hero-text">${now ? `
         <p class="eyebrow">${started ? '繼續看' : state.last ? '下一個' : '從這裡開始'} · ${esc(meta(now))}</p>
         <h1>${esc(now.title)}</h1>
-        <p class="why">${esc(now.why)}</p>
+        <p class="why">${esc(now.hook || now.why)}</p>
         <a class="btn primary big" href="#/watch/${now.id}">▶ ${started ? '繼續' : '開始'}</a>` : `
         <h1>主線全部完成！</h1>
         <p class="why">想複習就挑一張面試翻卡，想再深入就看選讀。</p>
@@ -120,7 +120,7 @@ function map() {
       <section id="sec-${s.id}" style="--h:${s.hue}">
         <header><small>第 ${n + 1} 章</small><h2>${esc(s.title)}</h2><p>${esc(s.sub)}</p></header>
         <ol>${s.items.map((i, k) => `<li style="--x:${Math.sin(k * Math.PI / 3).toFixed(2)}">
-          <a href="#/watch/${i.id}" class="node${state.done[i.id] ? ' done' : ''}${i === now ? ' now' : ''}">
+          <a href="#/watch/${i.id}"${i.hook ? ` title="${esc(i.hook)}"` : ''} class="node${state.done[i.id] ? ' done' : ''}${i === now ? ' now' : ''}">
             <span class="dot">${state.done[i.id] ? '✓' : i === now ? '▶' : i.no}</span>
             <span class="txt"><b>${esc(i.title)}</b><small>${i === now ? '你在這裡 · ' : ''}${esc(meta(i))}</small></span>
           </a></li>`).join('')}</ol>
@@ -149,10 +149,11 @@ function watch(item) {
       <div class="stage ${item.type}" id="stage">${stage(item)}</div>
       <div class="head">
         <div><p class="eyebrow">${esc(item.sec.title)} · ${esc(meta(item))}</p><h1>${esc(item.title)}</h1>
-        <p class="why">${item.type === 'card' ? '' : `${esc(item.why)} <span class="src">${esc(item.source)}</span>`}</p></div>
+        <p class="why">${item.type === 'card' ? '' : `${esc(item.hook || item.why)} <span class="src">${esc(item.source)}</span>`}</p></div>
         <div class="actions" id="actions"></div>
       </div>
       <div class="below">
+        ${item.quiz ? '<section class="quiz" id="quiz" hidden></section>' : ''}
         ${item.qs ? `<section><h2>帶著這個問題看</h2><ul>${item.qs.map(q => `<li>${esc(q)}</li>`).join('')}</ul></section>` : ''}
         ${item.links?.length ? `<section><h2>延伸</h2><ul>${item.links.map(([t, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('')}</ul></section>` : ''}
         <section><h2><label for="note">筆記</label></h2>
@@ -197,11 +198,11 @@ function refresh(item) {
   renderOverall();
   const done = state.done[item.id], next = nextAfter(item);
   $('#actions').innerHTML = `
-    <button class="btn${done ? ' is-done' : ' primary'}" id="toggle">${done ? '✓ 已完成' : item.type === 'card' ? '我講過了' : '標記完成'}</button>
+    <button class="btn${done ? ' is-done' : ' primary'}" id="toggle">${done ? '✓ 已完成' : item.type === 'card' ? '我講過了' : item.quiz ? '看完了，做測驗' : '標記完成'}</button>
     ${next ? `<a class="btn${done ? ' primary' : ''}" href="#/watch/${next.id}">下一個 ›</a>` : ''}
     ${item.type === 'card' ? '' : `<a class="btn ghost" href="${esc(itemUrl(item))}" target="_blank" rel="noopener">原始網頁 ↗</a>`}`;
   $('#toggle').onclick = () => {
-    if (done) { delete state.done[item.id]; save(); refresh(item); } else complete(item);
+    if (done) { delete state.done[item.id]; save(); refresh(item); } else if (item.quiz) openQuiz(item, true); else complete(item);
   };
   $('#list').innerHTML = item.sec.items.map(i => `<a href="#/watch/${i.id}" class="mini${i === item ? ' on' : ''}"${i === item ? ' aria-current="true"' : ''}>${poster(i)}<span><b>${esc(i.title)}</b><small>${esc(meta(i))}</small></span></a>`).join('');
 }
@@ -214,9 +215,60 @@ function complete(item) {
   const next = nextAfter(item);
   $('.finish')?.remove();
   $('#stage').insertAdjacentHTML('beforeend', `<div class="finish" role="status"><p>完成！已經第 ${doneCount(MAIN)} 關了</p>
-    ${next ? `<h2>${esc(next.title)}</h2><p>${esc(meta(next))}</p><a class="btn primary big" href="#/watch/${next.id}">▶ 下一個</a>` : '<h2>主線全部完成！</h2>'}
+    ${next ? `<h2>${esc(next.title)}</h2><p>${esc(next.hook || meta(next))}</p><a class="btn primary big" href="#/watch/${next.id}">▶ 下一個</a>` : '<h2>主線全部完成！</h2>'}
     <button class="btn ghost" id="stay">留在這裡</button></div>`);
   $('#stay').onclick = () => $('.finish').remove();
+}
+
+// ---------- quiz: 2 of 3 right marks the item done ----------
+let seek = null; // set by trackVideo once the player is ready
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+const shuffle = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+
+function openQuiz(item, scroll) {
+  const box = $('#quiz');
+  if (!box || state.done[item.id] || (!box.hidden && !box.dataset.graded)) return box?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const qs = item.quiz.map(q => ({ ...q, opts: shuffle(q.a) }));
+  delete box.dataset.graded;
+  box.hidden = false;
+  box.innerHTML = `<h2>小測驗：答對 2 題就過關</h2>
+    ${qs.map((q, n) => `<fieldset class="qq"><legend>${n + 1}. ${esc(q.q)}</legend>
+      ${q.opts.map(o => `<label><input type="radio" name="qq${n}" value="${esc(o)}"> <span>${esc(o)}</span></label>`).join('')}
+      <p class="fb" hidden></p></fieldset>`).join('')}
+    <div class="qbar"><button class="btn primary" id="grade" disabled>交卷</button></div>`;
+  box.onchange = () => { $('#grade').disabled = qs.some((q, n) => !$(`input[name="qq${n}"]:checked`, box)); };
+  $('#grade').onclick = () => {
+    const ok = qs.map((q, n) => $(`input[name="qq${n}"]:checked`, box).value === q.a[0]);
+    const right = ok.filter(Boolean).length, pass = right >= 2;
+    // Answers are revealed only on a pass; on a fail, the way to the answer is the source itself.
+    qs.forEach((q, n) => {
+      const set = $(`fieldset:nth-of-type(${n + 1})`, box), fb = $('.fb', set);
+      set.classList.add(ok[n] ? 'ok' : 'no');
+      set.querySelectorAll('input').forEach(i => {
+        i.disabled = true;
+        if (pass && i.value === q.a[0]) i.parentNode.classList.add('right');
+        else if (i.checked && !ok[n]) i.parentNode.classList.add('wrong');
+      });
+      fb.hidden = false;
+      fb.innerHTML = ok[n] ? '✓ 答對了'
+        : pass ? `✗ 正確答案：${esc(q.a[0])}`
+        : q.at == null ? '✗ 答錯了，回原文找找這一段'
+        : seek ? `✗ 答錯了 <button class="btn ghost" data-seek="${q.at}">回去看這段（${mmss(q.at)}）</button>`
+        : `✗ 答錯了，答案在影片 ${mmss(q.at)} 附近`;
+    });
+    box.dataset.graded = '1';
+    $('.qbar', box).innerHTML = `<span role="status" tabindex="-1">答對 ${right} / ${qs.length} 題，${pass ? '過關！' : '要答對 2 題才過關。回去看看答錯的部分，再試一次'}</span>
+      ${pass ? '' : '<button class="btn primary" id="retry">再試一次</button>'}`;
+    if (pass) complete(item);
+    if (pass && right === qs.length) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else $('.qbar span', box).focus({ preventScroll: true });
+    if (!pass) $('#retry').onclick = () => { openQuiz(item, true); $('#quiz input').focus({ preventScroll: true }); };
+  };
+  box.onclick = e => {
+    const b = e.target.closest('[data-seek]');
+    if (b && seek) { seek(+b.dataset.seek); $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+  if (scroll) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // The iframe plays without the API; the API only adds resume and auto-complete.
@@ -226,19 +278,18 @@ const loadYT = () => ytApi ||= new Promise(resolve => {
   document.head.append(Object.assign(document.createElement('script'), { src: 'https://www.youtube.com/iframe_api' }));
 });
 async function trackVideo(item) {
-  let timer, alive = true, finished = false;
-  stopVideo = () => { alive = false; clearInterval(timer); };
+  let timer, alive = true;
+  stopVideo = () => { alive = false; seek = null; clearInterval(timer); };
   const YT = await loadYT();
   if (!alive) return;
   const finish = player => {
-    if (finished || !alive) return;
-    finished = true;
+    if (!alive || state.done[item.id]) return; // re-firing only reopens a graded quiz
     player.pauseVideo();
-    complete(item);
+    if (item.quiz) openQuiz(item, true); else complete(item);
   };
   const player = new YT.Player('player', { events: {
     onStateChange: e => { if (e.data === YT.PlayerState.ENDED) finish(player); },
-    onReady: () => { if (alive) timer = setInterval(() => {
+    onReady: () => { if (!alive) return; seek = t => { player.seekTo(t, true); player.playVideo(); }; timer = setInterval(() => {
       const t = player.getCurrentTime();
       if (player.getPlayerState() !== YT.PlayerState.PLAYING) return;
       if (item.end && t >= item.end - 1 && t < item.end + 3) return finish(player);

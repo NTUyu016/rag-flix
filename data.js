@@ -72,7 +72,7 @@ const INTERVIEW = [
 ];
 
 const SECTIONS = [
-  { id: 'video', title: 'RAG From Scratch', sub: '17 小集，大多 5–7 分鐘', hue: 12, main: true,
+  { id: 'video', title: 'RAG From Scratch', sub: '17 小集，前 14 集約 5–8 分鐘', hue: 12, main: true,
     items: EPISODES.map(([start, title, why, qs], i) => {
       const end = EPISODES[i + 1]?.[0];
       return { id: `e${i + 1}`, title, why, qs, type: 'video', source: 'Lance Martin（freeCodeCamp）',
@@ -84,3 +84,9 @@ const SECTIONS = [
   { id: 'llm', title: 'LLM 基礎', sub: '從直覺到論文', hue: 210, main: true, items: LLM },
   { id: 'extras', title: '選讀', sub: '有興趣再看', hue: 320, main: false, items: EXTRAS },
 ];
+
+// One-line teaser per main item, shown on the home hero, watch page and map.
+const HOOKS = {e1:'世界上大部分的資料是私有的，LLM 從沒讀過。怎麼讓它回答？',e2:'電腦不懂文字的意思，怎麼知道哪份文件和你的問題有關？',e3:'把每段文字變成空間裡的一個點，找資料就變成了量距離。',e4:'找到資料只做了一半。怎麼讓模型照著資料回答？',e5:'問題問得不好，就找不到對的資料。換幾種問法會怎樣？',e6:'四種問法，四份不同的搜尋結果，到底該聽誰的？',e7:'把大問題拆成小問題，前一題的答案還能幫下一題。',e8:'問得太細反而找不到。為什麼先問籠統一點會有用？',e9:'先讓 AI 編一個假答案，再拿去搜尋，為什麼可能找得更準？',e10:'資料放在三個不同的地方，誰來決定該去哪裡找？',e11:'「找 2024 年後的影片」，怎麼變成資料庫看得懂的條件？',e12:'拿摘要去搜尋，卻把整份文件交給模型。為什麼要分開？',e13:'答案散落在五、六段文字裡，只抓前幾段就會漏。怎麼辦？',e14:'一整段文字壓成一個向量，細節會不會不見？',e15:'找回來的資料沒用，能不能讓它自己發現，再重找一次？',e16:'不是每個問題都要查資料。能不能先看題目再決定？',e17:'模型一次能讀上百萬 token 了，RAG 是不是該淘汰了？',
+'not-vector':'門檻設 0.8，搜「法國首都」找得到，搜「法國所有城市」卻漏掉正確答案。為什麼？',parsing:'正確的那一頁明明就在 prompt 裡，模型還是答錯數字。問題出在哪？',chunking:'只是換個切法，recall 最多差 9%。而你用的預設值，可能正是比較差的那種。',contextual:'「公司營收成長 3%」。哪家公司？哪一季？一段話離開原文，還看得懂嗎？',rerankers:'準的方法掃 4 千萬筆要 50 小時以上，快的不到 0.1 秒。怎麼兩個都要？',hybrid:'關鍵字和語意搜尋各給一份排名。一段 SQL 怎麼把它們合成一份？','evals-faq':'他們把 60–80% 的開發時間花在錯誤分析和評估上。到底在看什麼？','search-frontier':'18 種搜尋技術，兩位做了快二十年的老手告訴你：哪些現在就該做。',
+q1:'「chunk 要切多大？」先別報數字，好答案的第一句是什麼？',q2:'語意搜尋那麼強，為什麼遇到產品型號可能失手？',q3:'已經搜尋過一次了，為什麼還要花時間再排一次？',q4:'RAG 答錯了，是沒找到資料，還是找到了卻答錯？',q5:'上線後最難的常常不是模型，那會是什麼？',q6:'想讓模型學會新知識，為什麼不該先想到 fine-tuning？',q7:'讓模型自己決定要不要查資料，什麼時候不值得？',q8:'「這批文件在講什麼？」為什麼會難倒一般的 RAG？',q9:'模型亂編答案，第一個該修的為什麼不是模型？',
+'attention-3b1b':'同一個字放在不同句子裡，意思就不一樣。模型怎麼看懂上下文？','attention-lee-1':'每句話長短不一，神經網路怎麼吃得下長度會變的輸入？','attention-lee-2':'CNN 其實是 self-attention 的特例？這集告訴你為什麼。',illustrated:'The animal didn\'t cross the street because it was too tired. 模型怎麼知道 it 是誰？',paper:'八顆 GPU、3.5 天，2017 年的一篇論文完全拿掉了 RNN。憑什麼？'};

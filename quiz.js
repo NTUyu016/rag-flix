@@ -122,6 +122,21 @@ const QUIZ = {
     { q: '為什麼建議用 pass/fail，而不是 1–5 分？', a: ['打分數時大家常選中間值', 'pass/fail 讓標註者不用看 trace 就能判斷', '二元標籤可以直接拿來訓練 reranker'], src: 'annotators often default to middle values' },
     { q: '把開放式筆記歸成「failure taxonomy」的步驟叫什麼？', a: ['Axial coding', 'Open coding', 'Theoretical saturation'], src: 'Axial coding is the most important step' },
   ],
+  incremental: [
+    { q: '你每天重跑一次索引，但大部分文件都沒改。Indexing API 怎麼知道哪些不用重算 embedding？', a: ['對每份文件算 hash（內容加 metadata），和上次存的比對', '比對檔案的修改時間，比上次索引早的就跳過', '把新算的 embedding 和舊的比相似度，太像就跳過'], src: 'the document hash (hash of both page content and metadata)' },
+    { q: '文中的例子：原本 10 份文件，一小時後換掉 2 份再重跑。實際做了哪些工作？', a: ['新增 2 筆、刪除 2 筆，其餘 8 筆跳過', '10 筆全部刪掉，再重新寫入 10 筆', '新增 2 筆，舊的 2 筆留著等人工清理'], src: 'the actual work we did was 2 additions and 2 deletions' },
+    { q: '要讓 ChatLangChain 的資料每天保持最新，他們怎麼做？', a: ['用排程的 GitHub Action，每天跑一次 ingestion 腳本', '使用者每次提問時，即時重新抓取所有文件', '每週手動把整個向量資料庫刪掉重建'], src: 'Set up a scheduled Github Action to run the ingestion script daily' },
+  ],
+  'model-migration': [
+    { q: '你想把 embedding 換成更好的模型。已經存好的舊向量怎麼辦？', a: ['全部用新模型重新算一次', '留著不動，只有新進的文件用新模型算', '用一個線性轉換，把舊向量對到新的空間'], src: 'Switching models requires re-embedding all vectors in your collection' },
+    { q: 'Blue-green 遷移做到一半時，使用者的搜尋要查哪裡？', a: ['繼續查舊的 collection，新資料同時寫進兩邊', '直接查新的 collection，還沒算完的先找不到', '先暫停搜尋服務，等新的 collection 算完'], src: 'you keep searching the old collection while writing any data updates to both collections' },
+    { q: '向量庫裡只存了向量，沒有存原文。換模型時會卡在哪裡？', a: ['重算需要原始資料，沒有原文就算不出新向量', '新模型的維度不同，舊索引的設定沒辦法沿用', '沒有原文，就沒辦法把新資料同時寫進兩邊'], src: 'Re-embedding requires access to the original data used to create the embeddings' },
+  ],
+  quantization: [
+    { q: '你要放 2.5 億筆 1024 維的 float32 向量。光是放進記憶體，大約要多少？', a: ['約 1TB', '約 100GB', '約 10TB'], src: 'you would therefore need around 1TB of memory' },
+    { q: '把 float32 向量轉成 binary（每個值只留 1 bit），記憶體和儲存空間可以省幾倍？', a: ['32 倍', '8 倍', '4 倍'], src: 'resulting in a 32x reduction in memory and storage usage' },
+    { q: '先用 binary 向量撈候選，再用 float32 的 query 重新打分數（rescoring）。大約能保留多少檢索效果？', a: ['約 96%', '約 75%', '約 50%'], src: 'preserve up to ~96% of the total retrieval performance' },
+  ],
   'search-frontier': [
     { q: '講者說 hybrid search 在多數組織是什麼地位？', a: ['已經是基本盤', '還在實驗階段', '已經被淘汰了'], src: '混合搜尋現在已經是「他接觸到的多數組織的 state of the art」' },
     { q: '傳統 RAG 和 agentic search 最大的差別是什麼？', a: ['Agentic 結果不好時，可以改寫查詢再搜一次', 'Agentic 只靠關鍵字，傳統 RAG 才用向量', 'Agentic 會把結果自動整理成報告，傳統 RAG 不會'], src: '傳統 RAG 只跑一次就定生死，agentic search 有迴圈可以自我修正' },

@@ -10,15 +10,16 @@ const byId = Object.assign(Object.create(null), Object.fromEntries(ALL.map(i => 
 const TYPE = { video: '影片', article: '文章', link: '文章', card: '翻卡' };
 const itemUrl = i => i.url || `https://www.youtube.com/watch?v=${i.yt}&t=${i.start || 0}s`;
 const label = i => i.sec.id === 'video' ? `第 ${i.no} 集` : TYPE[i.type];
+const doneLabel = i => i.quiz ? '看完了，做測驗' : '標記完成';
 const meta = i => [label(i), i.mins && `${i.mins} 分鐘`].filter(Boolean).join(' · ');
 
 // ---------- state (this browser only) ----------
 const KEY = 'ragflix';
-const state = { done: {}, pos: {}, notes: {}, seen: {}, last: null };
+const state = { done: {}, pos: {}, notes: {}, seen: {}, weak: {}, last: null };
 function load() {
   let saved;
   try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  for (const k of ['done', 'pos', 'notes', 'seen']) state[k] = saved?.[k] && typeof saved[k] === 'object' ? saved[k] : {};
+  for (const k of ['done', 'pos', 'notes', 'seen', 'weak']) state[k] = saved?.[k] && typeof saved[k] === 'object' ? saved[k] : {};
   state.last = saved?.last ?? null;
 }
 load();
@@ -81,8 +82,9 @@ function renderOverall() {
 // ---------- home ----------
 function home() {
   const now = current();
-  const continuing = ALL.filter(i => state.seen[i.id] && !state.done[i.id] && i !== now)
+  const continuing = ALL.filter(i => state.seen[i.id] && !state.done[i.id] && !state.weak[i.id] && i !== now)
     .sort((a, b) => state.seen[b.id] - state.seen[a.id]);
+  const again = ALL.filter(i => state.weak[i.id] && !state.done[i.id]).sort((a, b) => state.weak[a.id] - state.weak[b.id]);
   const started = now && state.seen[now.id];
   const bg = now && (image(now) || (now.yt && `https://i.ytimg.com/vi/${now.yt}/maxresdefault.jpg`));
   app.innerHTML = `
@@ -102,6 +104,7 @@ function home() {
     </section>
     <div class="rows">
       ${continuing.length ? row('接著看', '', continuing) : ''}
+      ${again.length ? row('再練一次', '翻卡時按了「還不熟」的', again) : ''}
       ${SECTIONS.map(s => row(s.title, s.sub, s.items)).join('')}
     </div>`;
 }
@@ -181,7 +184,17 @@ function watch(item) {
   const list = $('#list'), here = $('.on', list);
   list.scrollTop = here.offsetTop - list.offsetTop - 60;
   if (item.type === 'video') trackVideo(item);
-  if (item.type === 'card') $('#flip').onclick = () => { $('#stage').classList.add('flipped'); $('#flip').remove(); };
+  if (item.type === 'card') {
+    $('#flip').onclick = () => { $('#stage').classList.add('flipped'); $('#flip').remove(); $('#got').focus(); };
+    $('#got').onclick = () => complete(item);
+    $('#weak').onclick = () => {
+      state.weak[item.id] = Date.now();
+      delete state.done[item.id]; // reviewing a done card and missing it brings it back
+      save();
+      refresh(item);
+      showNext(item, '已放進首頁的「再練一次」，之後會再出現');
+    };
+  }
 }
 
 function stage(i) {
@@ -196,10 +209,11 @@ function stage(i) {
   }
   if (i.type === 'article') return `<iframe title="${esc(i.title)}" src="${esc(i.url)}" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms"></iframe>`;
   if (i.type === 'link') return `<div class="cover" style="--h:${i.sec.hue}">${image(i) ? `<img src="${esc(image(i))}" alt="" onerror="this.remove()">` : ''}
-    <div><p>這篇要到原網站看${i.mins ? `（約 ${i.mins} 分鐘）` : ''}，看完回來按「標記完成」</p><a class="btn primary big" href="${esc(i.url)}" target="_blank" rel="noopener">去 ${esc(i.source)} 看 ↗</a></div></div>`;
+    <div><p>這篇要到原網站看${i.mins ? `（約 ${i.mins} 分鐘）` : ''}，看完回來按「${doneLabel(i)}」</p>${i.note ? `<p class="note">${esc(i.note)}</p>` : ''}<a class="btn primary big" href="${esc(i.url)}" target="_blank" rel="noopener">去 ${esc(i.source)} 看 ↗</a></div></div>`;
   return `<div class="flash"><p class="q">${esc(i.qZh)}</p><p class="q en" lang="en">${esc(i.qEn)}</p>
     <button class="btn primary big" id="flip">看答案</button>
-    <div class="answer"><p>${esc(i.aZh)}</p><details><summary>英文版答案</summary><p lang="en">${esc(i.aEn)}</p></details></div></div>`;
+    <div class="answer"><p>${esc(i.aZh)}</p><details><summary>英文版答案</summary><p lang="en">${esc(i.aEn)}</p></details>
+      <p class="self">講得出來嗎？<button class="btn primary" id="got">講得出來 ✓</button><button class="btn" id="weak">還不熟，之後再練</button></p></div></div>`;
 }
 
 // Redraws everything that depends on progress, without touching the stage.
@@ -207,10 +221,12 @@ function refresh(item) {
   renderOverall();
   const done = state.done[item.id], next = nextAfter(item);
   $('#actions').innerHTML = `
-    <button class="btn${done ? ' is-done' : ' primary'}" id="toggle">${done ? '✓ 已完成' : item.type === 'card' ? '我講過了' : item.quiz ? '看完了，做測驗' : '標記完成'}</button>
+    ${item.type === 'card' && !done ? '' : `<button class="btn${done ? ' is-done' : ' primary'}" id="toggle">${done ? '✓ 已完成' : doneLabel(item)}</button>`}
     ${next ? `<a class="btn${done ? ' primary' : ''}" href="#/watch/${next.id}">下一個 ›</a>` : ''}
-    ${item.type === 'card' ? '' : `<a class="btn ghost" href="${esc(itemUrl(item))}" target="_blank" rel="noopener">原始網頁 ↗</a>`}`;
-  $('#toggle').onclick = () => {
+    ${item.type === 'card' ? '' : `<a class="btn ghost" href="${esc(itemUrl(item))}" target="_blank" rel="noopener">原始網頁 ↗</a>`}
+    ${item.quiz && !done ? '<small class="skip">已經會了？不用看完，直接做測驗，答對 2 題就過關</small>' : ''}`;
+  const toggle = $('#toggle'); // cards are marked done only by self-grading after the flip
+  if (toggle) toggle.onclick = () => {
     if (done) { delete state.done[item.id]; save(); refresh(item); } else if (item.quiz) openQuiz(item, true); else complete(item);
   };
   $('#list').innerHTML = item.sec.items.map(i => `<a href="#/watch/${i.id}" class="mini${i === item ? ' on' : ''}"${i === item ? ' aria-current="true"' : ''}>${poster(i)}<span><b>${esc(i.title)}</b><small>${esc(meta(i))}</small></span></a>`).join('');
@@ -219,12 +235,17 @@ function refresh(item) {
 function complete(item) {
   state.done[item.id] ||= dayKey();
   delete state.pos[item.id];
+  delete state.weak[item.id];
   save();
   refresh(item);
+  showNext(item, `完成！已完成 ${doneCount(MAIN)} 關`);
+}
+
+function showNext(item, msg) {
   const next = nextAfter(item);
   $('.finish')?.remove();
-  $('#stage').insertAdjacentHTML('beforeend', `<div class="finish" role="status"><p>完成！已經第 ${doneCount(MAIN)} 關了</p>
-    ${next ? `<h2>${esc(next.title)}</h2><p>${esc(next.hook || meta(next))}</p><a class="btn primary big" href="#/watch/${next.id}">▶ 下一個</a>` : '<h2>主線全部完成！</h2>'}
+  $('#stage').insertAdjacentHTML('beforeend', `<div class="finish" role="status"><p>${esc(msg)}</p>
+    ${next ? `<h2>${esc(next.title)}</h2><p>${esc(next.hook || meta(next))}</p><a class="btn primary big" href="#/watch/${next.id}">▶ 下一個</a>` : state.done[item.id] ? '<h2>主線全部完成！</h2>' : ''}
     <button class="btn ghost" id="stay">留在這裡</button></div>`);
   $('#stay').onclick = () => $('.finish').remove();
 }

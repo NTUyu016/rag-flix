@@ -33,6 +33,8 @@ Also fixed while testing: link-type covers said "press 標記完成" even when t
 
 Found in the round-2 recheck and review, fixed: 還不熟 jumped away with no feedback; 還不熟 on a done card claimed the card was queued but it was not; focus fell to `body` after flipping (now moves to `講得出來`).
 
+Kept: the home intro stays while nothing is done, even if cards were marked 還不熟. Progress starts at the first completion.
+
 Not done: spaced-repetition scheduling. With 12 cards, a "practice again" row covers the need; revisit if the deck grows.
 
 ## Rules that follow from these

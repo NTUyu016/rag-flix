@@ -1,9 +1,10 @@
 // Single source of site content. Add or edit resources here only.
-// Item: { id, title, source, type: video|article|link|card, url, mins, why, qs, img, yt, start, end }
+// Item: { id, title, source, type: video|article|link|card, url, mins, why, qs, img, yt, start, end, lang, links }
 //   article = rendered in an iframe; link = site blocks framing, so it opens in a new tab.
 
 const RAG_VIDEO = 'sVcwVQRHIc8';
 const RAG_VIDEO_END = 9191;
+const NOTEBOOK = n => `https://github.com/langchain-ai/rag-from-scratch/blob/main/rag_from_scratch_${n <= 4 ? '1_to_4' : n <= 9 ? '5_to_9' : n <= 11 ? '10_and_11' : n <= 14 ? '12_to_14' : '15_to_18'}.ipynb`;
 
 // [start seconds, title, why, questions]
 const EPISODES = [
@@ -39,8 +40,8 @@ const ARTICLES = [
 
 const LLM = [
   { id: 'attention-3b1b', title: 'Attention，用看的就懂', source: '3Blue1Brown', type: 'video', yt: 'eMlx5fFNoYc', mins: 26, why: '最清楚的視覺化解釋，先建立直覺。', qs: ['Q、K、V 各自在做什麼？'] },
-  { id: 'attention-lee-1', title: '自注意力機制（上）', source: '李宏毅', type: 'video', yt: 'hYdO9CscNes', mins: 28, why: '中文講解，可以和 3Blue1Brown 擇一。', qs: ['Self-attention 的輸入和輸出是什麼？'] },
-  { id: 'attention-lee-2', title: '自注意力機制（下）', source: '李宏毅', type: 'video', yt: 'gmsMY5kc-zw', mins: 46, why: '接續上集，講到 multi-head 和 positional encoding。', qs: ['為什麼需要 multi-head？', '為什麼需要 positional encoding？'] },
+  { id: 'attention-lee-1', title: '自注意力機制（上）', source: '李宏毅', type: 'video', lang: 'zh', yt: 'hYdO9CscNes', mins: 28, why: '中文講解，可以和 3Blue1Brown 擇一。', qs: ['Self-attention 的輸入和輸出是什麼？'] },
+  { id: 'attention-lee-2', title: '自注意力機制（下）', source: '李宏毅', type: 'video', lang: 'zh', yt: 'gmsMY5kc-zw', mins: 46, why: '接續上集，講到 multi-head 和 positional encoding。', qs: ['為什麼需要 multi-head？', '為什麼需要 positional encoding？'] },
   { id: 'illustrated', title: 'The Illustrated Transformer', source: 'Jay Alammar', type: 'article', mins: 40, url: 'https://jalammar.github.io/illustrated-transformer/', why: '讀論文前的圖解導覽。', qs: ['為什麼要除以 √d_k？'] },
   { id: 'paper', title: 'Attention Is All You Need', source: 'Vaswani et al., 2017', type: 'article', url: 'https://arxiv.org/html/1706.03762', why: '論文本人。先看過前面的再來讀。', qs: ['為什麼 Transformer 能取代 RNN？'] },
 ];
@@ -72,21 +73,34 @@ const INTERVIEW = [
 ];
 
 const SECTIONS = [
-  { id: 'video', title: 'RAG From Scratch', sub: '17 小集，前 14 集約 5–8 分鐘', hue: 12, main: true,
+  { id: 'video', title: 'RAG From Scratch', sub: '17 集：前 14 集每集 5–8 分鐘，最後 3 集較長', tag: '必修', goal: '學完能講：RAG 的三個步驟，以及每種改善檢索的方法在解決什麼問題', hue: 12, main: true,
     items: EPISODES.map(([start, title, why, qs], i) => {
       const end = EPISODES[i + 1]?.[0];
       return { id: `e${i + 1}`, title, why, qs, type: 'video', source: 'Lance Martin（freeCodeCamp）',
-        yt: RAG_VIDEO, start, end, mins: Math.round(((end ?? RAG_VIDEO_END) - start) / 60) };
+        yt: RAG_VIDEO, start, end, mins: Math.round(((end ?? RAG_VIDEO_END) - start) / 60),
+        links: [['這集的程式碼（Jupyter notebook）', NOTEBOOK(i + 1)]] };
     }) },
-  { id: 'articles', title: '關鍵文章', sub: '一篇解決一個環節', hue: 265, main: true, items: ARTICLES },
-  { id: 'interview', title: '面試翻卡', sub: '先自己講一次，再翻答案', hue: 160, main: true,
+  { id: 'articles', title: '關鍵文章', sub: '一篇解決一個環節', tag: '加深', goal: '學完能講：解析、切塊、hybrid、rerank、評估這些上線關鍵，各有數字可以引用', hue: 265, main: true, items: ARTICLES },
+  { id: 'interview', title: '面試翻卡', sub: '先自己講一次，再翻答案', tag: '面試', goal: '學完能講：9 題常見 RAG 面試題的完整回答', hue: 160, main: true,
     items: INTERVIEW.map((c, i) => ({ ...c, id: `q${i + 1}`, type: 'card', source: '面試翻卡', mins: 2, why: c.qZh })) },
-  { id: 'llm', title: 'LLM 基礎', sub: '從直覺到論文', hue: 210, main: true, items: LLM },
+  { id: 'llm', title: 'LLM 基礎', sub: '從直覺到論文', tag: '選修', goal: '學完能講：attention 和 Transformer 在做什麼。不是看懂 RAG 的前提，想深入再看', hue: 210, main: true, items: LLM },
   { id: 'extras', title: '選讀', sub: '有興趣再看', hue: 320, main: false, items: EXTRAS },
 ];
 
 // One-line teaser per main item, shown on the home hero, watch page and map.
 const HOOKS = {e1:'世界上大部分的資料是私有的，LLM 從沒讀過。怎麼讓它回答？',e2:'電腦不懂文字的意思，怎麼知道哪份文件和你的問題有關？',e3:'把每段文字變成空間裡的一個點，找資料就變成了量距離。',e4:'找到資料只做了一半。怎麼讓模型照著資料回答？',e5:'問題問得不好，就找不到對的資料。換幾種問法會怎樣？',e6:'四種問法，四份不同的搜尋結果，到底該聽誰的？',e7:'把大問題拆成小問題，前一題的答案還能幫下一題。',e8:'問得太細反而找不到。為什麼先問籠統一點會有用？',e9:'先讓 AI 編一個假答案，再拿去搜尋，為什麼可能找得更準？',e10:'資料放在三個不同的地方，誰來決定該去哪裡找？',e11:'「找 2024 年後的影片」，怎麼變成資料庫看得懂的條件？',e12:'拿摘要去搜尋，卻把整份文件交給模型。為什麼要分開？',e13:'答案散落在五、六段文字裡，只抓前幾段就會漏。怎麼辦？',e14:'一整段文字壓成一個向量，細節會不會不見？',e15:'找回來的資料沒用，能不能讓它自己發現，再重找一次？',e16:'不是每個問題都要查資料。能不能先看題目再決定？',e17:'模型一次能讀上百萬 token 了，RAG 是不是該淘汰了？',
-'not-vector':'門檻設 0.8，搜「法國首都」找得到，搜「法國所有城市」卻漏掉正確答案。為什麼？',parsing:'正確的那一頁明明就在 prompt 裡，模型還是答錯數字。問題出在哪？',chunking:'只是換個切法，recall 最多差 9%。而你用的預設值，可能正是比較差的那種。',contextual:'「公司營收成長 3%」。哪家公司？哪一季？一段話離開原文，還看得懂嗎？',rerankers:'準的方法掃 4 千萬筆要 50 小時以上，快的不到 0.1 秒。怎麼兩個都要？',hybrid:'關鍵字和語意搜尋各給一份排名。一段 SQL 怎麼把它們合成一份？','evals-faq':'他們把 60–80% 的開發時間花在錯誤分析和評估上。到底在看什麼？','search-frontier':'18 種搜尋技術，兩位做了快二十年的老手告訴你：哪些現在就該做。',
+'not-vector':'門檻設 0.8，搜「法國首都」找得到，搜「法國所有城市」卻漏掉正確答案。為什麼？',parsing:'正確的那一頁明明就在 prompt 裡，模型還是答錯數字。問題出在哪？',chunking:'只是換個切法，recall 最多差 9%。而你用的預設值，可能正是比較差的那種。',contextual:'「公司營收成長 3%」。哪家公司？哪一季？一段話離開原文，還看得懂嗎？',rerankers:'Pinecone 估算：準的方法掃 4 千萬筆要 50 小時以上，快的不到 0.1 秒。怎麼兩個都要？',hybrid:'關鍵字和語意搜尋各給一份排名。一段 SQL 怎麼把它們合成一份？','evals-faq':'他們把 60–80% 的開發時間花在錯誤分析和評估上。到底在看什麼？','search-frontier':'18 種搜尋技術，兩位做了快二十年的老手告訴你：哪些現在就該做。',
 q1:'「chunk 要切多大？」先別報數字，好答案的第一句是什麼？',q2:'語意搜尋那麼強，為什麼遇到產品型號可能失手？',q3:'已經搜尋過一次了，為什麼還要花時間再排一次？',q4:'RAG 答錯了，是沒找到資料，還是找到了卻答錯？',q5:'上線後最難的常常不是模型，那會是什麼？',q6:'想讓模型學會新知識，為什麼不該先想到 fine-tuning？',q7:'讓模型自己決定要不要查資料，什麼時候不值得？',q8:'「這批文件在講什麼？」為什麼會難倒一般的 RAG？',q9:'模型亂編答案，第一個該修的為什麼不是模型？',
 'attention-3b1b':'同一個字放在不同句子裡，意思就不一樣。模型怎麼看懂上下文？','attention-lee-1':'每句話長短不一，神經網路怎麼吃得下長度會變的輸入？','attention-lee-2':'CNN 其實是 self-attention 的特例？這集告訴你為什麼。',illustrated:'The animal didn\'t cross the street because it was too tired. 模型怎麼知道 it 是誰？',paper:'八顆 GPU、3.5 天，2017 年的一篇論文完全拿掉了 RNN。憑什麼？'};
+
+// "You already know X" bridge for data/ML people, shown on the map page.
+const BRIDGE = [
+  ['切塊（chunking）', 'ETL 的 transform：把大文件切成一筆筆可以索引的紀錄'],
+  ['Embedding', '由文字算出來的特徵向量（衍生欄位）。和 TF-IDF 一樣是向量，但是稠密、而且懂語意'],
+  ['向量資料庫', '專門找「最近的點」的索引，就像 B-tree 之於 WHERE'],
+  ['BM25', '改良版 TF-IDF：比對關鍵字，型號、代碼這類精確字串靠它'],
+  ['換 embedding 模型', 'backfill：舊向量不能混用，全部要重算'],
+  ['Retrieval 評估', '排序評估：recall@k、MRR，和推薦系統一樣'],
+  ['Rerank', '兩階段：先用快的方法召回，再用準的方法精排，像推薦系統的召回 → 排序'],
+];
+const FAST_TRACK = ['e1', 'e2', 'e3', 'e4', 'parsing', 'chunking', 'hybrid', 'rerankers', 'evals-faq', 'q1', 'q4'];

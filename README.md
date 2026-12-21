@@ -2,8 +2,8 @@
 
 Static learning site: RAG resources as a "just press play" streaming page. No framework, no build.
 
-- `data.js`: all content, plus `HOOKS` (one-line teaser per main item).
-- `quiz.js`: 3 questions per main video/article item; 2 of 3 right marks it done. Each `src` quotes the source; `at` is the jump-back time.
+- `data.js`: all content, plus `HOOKS` (one-line teaser per main item), `BRIDGE` and `FAST_TRACK` (map-page primer for data/ML people). Sections carry `tag` and `goal` for the map.
+- `quiz.js`: 3 questions per main video/article item; 2 of 3 right marks it done. Each `src` quotes the source; `at` is the jump-back time. Article misses link to `src` via a `#:~:text=` fragment.
 - `app.js`: routes (`#/`, `#/map`, `#/watch/<id>`), progress, YouTube resume, quiz at chapter end.
 - `style.css`: layout; breakpoints at 1000px and 600px.
 

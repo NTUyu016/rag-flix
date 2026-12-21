@@ -1,4 +1,4 @@
-// Routes: #/  |  #/map  |  #/watch/<id>
+// Routes: #/  |  #/map[/bridge]  |  #/watch/<id>
 const $ = (sel, root = document) => root.querySelector(sel);
 const app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -63,7 +63,8 @@ function poster(i) {
     ${watched(i) ? `<span class="bar"><i style="width:${watched(i)}%"></i></span>` : ''}
   </span>`;
 }
-const card = i => `<a class="card" href="#/watch/${i.id}"${i.hook ? ` title="${esc(i.hook)}"` : ''}>${poster(i)}<b>${esc(i.title)}</b><small>${esc(meta(i))}</small></a>`;
+const card = i => `<a class="card" href="#/watch/${i.id}">${poster(i)}<b>${esc(i.title)}</b>${i.hook ? `<span class="hook">${esc(i.hook)}</span>` : ''}<small>${esc(meta(i))}</small></a>`;
+const hours = items => Math.round(items.reduce((t, i) => t + (i.mins || 0), 0) / 30) / 2; // nearest half hour
 const row = (title, sub, items) => `<section class="row">
   <h2>${esc(title)} <small>${esc(sub)}</small></h2>
   <div class="track-wrap">
@@ -74,7 +75,7 @@ const row = (title, sub, items) => `<section class="row">
 
 function renderOverall() {
   const n = doneCount(MAIN);
-  $('#overall').innerHTML = n ? `<span>已完成 ${n} 關</span><span class="meter"><i style="width:${n / MAIN.length * 100}%"></i></span>` : '';
+  $('#overall').innerHTML = n ? `<span>已完成 ${n} / ${MAIN.length} 關</span><span class="meter"><i style="width:${n / MAIN.length * 100}%"></i></span>` : '';
 }
 
 // ---------- home ----------
@@ -91,6 +92,8 @@ function home() {
         <p class="eyebrow">${started ? '繼續看' : state.last ? '下一個' : '從這裡開始'} · ${esc(meta(now))}</p>
         <h1>${esc(now.title)}</h1>
         <p class="why">${esc(now.hook || now.why)}</p>
+        ${doneCount(MAIN) ? '' : `<p class="intro"><b>RAG（檢索增強生成）</b>：讓 LLM（ChatGPT 這類大型語言模型）回答前，先去翻你的資料，像開書考試。不需要 AI 背景，從第 1 集看起就好。
+          <a href="#/map/bridge">有資料或 ML 背景？看對照表和快速路線 ›</a></p>`}
         <a class="btn primary big" href="#/watch/${now.id}">▶ ${started ? '繼續' : '開始'}</a>` : `
         <h1>主線全部完成！</h1>
         <p class="why">想複習就挑一張面試翻卡，想再深入就看選讀。</p>
@@ -104,25 +107,30 @@ function home() {
 }
 
 // ---------- map ----------
-function map() {
+function map(openBridge) {
   const now = current(), days = streak();
   const notes = ALL.filter(i => state.notes[i.id]);
   app.innerHTML = `<div class="map">
     <aside>
       <h1>主線地圖</h1>
-      ${doneCount(MAIN) ? `<p class="stat">已完成 <b>${doneCount(MAIN)}</b> 關</p>` : ''}
+      <p class="stat">已完成 <b>${doneCount(MAIN)}</b> / ${MAIN.length} 關</p>
+      <p>全部約 ${hours(MAIN)} 小時（論文另計）。只有第 1 章是必修，約 ${hours(SECTIONS[0].items)} 小時</p>
       ${days ? `<p class="stat">連續學習 <b>${days}</b> 天</p>` : ''}
       ${now ? `<a class="btn primary" href="#/watch/${now.id}">▶ 從目前位置開始</a>` : ''}
       <nav>${SECTIONS.filter(s => s.main).map(s => `<button class="jump" data-jump="${s.id}" style="--h:${s.hue}">${esc(s.title)}<span>${doneCount(s.items) ? `${doneCount(s.items)}/` : ''}${s.items.length} 關</span></button>`).join('')}</nav>
       ${notes.length ? `<button class="btn" id="copy">複製全部筆記（${notes.length}）</button>` : ''}
     </aside>
-    <div class="path">${SECTIONS.filter(s => s.main).map((s, n) => `
+    <div class="path">
+      <details class="bridge"${openBridge ? ' open' : ''}><summary>有資料或 ML 背景？先看對照表和快速路線</summary>
+        <dl>${BRIDGE.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+        <p>快速路線（約 ${hours(FAST_TRACK.map(id => byId[id]))} 小時）：${FAST_TRACK.map(id => `<a href="#/watch/${id}">${esc(byId[id].title)}</a>`).join(' → ')}</p>
+      </details>${SECTIONS.filter(s => s.main).map((s, n) => `
       <section id="sec-${s.id}" style="--h:${s.hue}">
-        <header><small>第 ${n + 1} 章</small><h2>${esc(s.title)}</h2><p>${esc(s.sub)}</p></header>
+        <header><small>第 ${n + 1} 章 · ${esc(s.tag)} · 約 ${hours(s.items) >= 1 ? `${hours(s.items)} 小時` : `${s.items.reduce((t, i) => t + (i.mins || 0), 0)} 分鐘`}</small><h2>${esc(s.title)}</h2><p>${esc(s.sub)}</p><p>${esc(s.goal)}</p></header>
         <ol>${s.items.map((i, k) => `<li style="--x:${Math.sin(k * Math.PI / 3).toFixed(2)}">
-          <a href="#/watch/${i.id}"${i.hook ? ` title="${esc(i.hook)}"` : ''} class="node${state.done[i.id] ? ' done' : ''}${i === now ? ' now' : ''}">
+          <a href="#/watch/${i.id}" class="node${state.done[i.id] ? ' done' : ''}${i === now ? ' now' : ''}">
             <span class="dot">${state.done[i.id] ? '✓' : i === now ? '▶' : i.no}</span>
-            <span class="txt"><b>${esc(i.title)}</b><small>${i === now ? '你在這裡 · ' : ''}${esc(meta(i))}</small></span>
+            <span class="txt"><b>${esc(i.title)}</b>${i.hook ? `<span class="hook">${esc(i.hook)}</span>` : ''}<small>${i === now ? '你在這裡 · ' : ''}${esc(meta(i))}</small></span>
           </a></li>`).join('')}</ol>
       </section>`).join('')}</div>
   </div>`;
@@ -149,7 +157,8 @@ function watch(item) {
       <div class="stage ${item.type}" id="stage">${stage(item)}</div>
       <div class="head">
         <div><p class="eyebrow">${esc(item.sec.title)} · ${esc(meta(item))}</p><h1>${esc(item.title)}</h1>
-        <p class="why">${item.type === 'card' ? '' : `${esc(item.hook || item.why)} <span class="src">${esc(item.source)}</span>`}</p></div>
+        <p class="why">${item.type === 'card' ? '' : `${esc(item.hook || item.why)} <span class="src">${esc(item.source)}</span>`}</p>
+        ${item.type === 'video' ? `<p class="vinfo">${item.lang === 'zh' ? '中文' : '英文 · 可開 CC 字幕'}${item.yt === RAG_VIDEO ? ` · 這集只播 ${item.mins} 分鐘，播完會自動停下來做測驗` : ''}</p>` : ''}</div>
         <div class="actions" id="actions"></div>
       </div>
       <div class="below">
@@ -235,8 +244,12 @@ function openQuiz(item, scroll) {
     ${qs.map((q, n) => `<fieldset class="qq"><legend>${n + 1}. ${esc(q.q)}</legend>
       ${q.opts.map(o => `<label><input type="radio" name="qq${n}" value="${esc(o)}"> <span>${esc(o)}</span></label>`).join('')}
       <p class="fb" hidden></p></fieldset>`).join('')}
-    <div class="qbar"><button class="btn primary" id="grade" disabled>交卷</button></div>`;
-  box.onchange = () => { $('#grade').disabled = qs.some((q, n) => !$(`input[name="qq${n}"]:checked`, box)); };
+    <div class="qbar"><button class="btn primary" id="grade" disabled>交卷</button><small id="left">還有 ${qs.length} 題沒答</small></div>`;
+  box.onchange = () => {
+    const left = qs.filter((q, n) => !$(`input[name="qq${n}"]:checked`, box)).length;
+    $('#grade').disabled = left > 0;
+    $('#left').textContent = left ? `還有 ${left} 題沒答` : '';
+  };
   $('#grade').onclick = () => {
     const ok = qs.map((q, n) => $(`input[name="qq${n}"]:checked`, box).value === q.a[0]);
     const right = ok.filter(Boolean).length, pass = right >= 2;
@@ -252,16 +265,16 @@ function openQuiz(item, scroll) {
       fb.hidden = false;
       fb.innerHTML = ok[n] ? '✓ 答對了'
         : pass ? `✗ 正確答案：${esc(q.a[0])}`
-        : q.at == null ? '✗ 答錯了，回原文找找這一段'
+        : q.at == null ? `✗ 答錯了 <a class="btn ghost" href="${esc(`${item.url}#:~:text=${encodeURIComponent(q.src).replace(/-/g, '%2D')}`)}" target="_blank" rel="noopener">到原文看這段 ↗</a>`
         : seek ? `✗ 答錯了 <button class="btn ghost" data-seek="${q.at}">回去看這段（${mmss(q.at)}）</button>`
         : `✗ 答錯了，答案在影片 ${mmss(q.at)} 附近`;
     });
     box.dataset.graded = '1';
+    const next = pass && nextAfter(item);
     $('.qbar', box).innerHTML = `<span role="status" tabindex="-1">答對 ${right} / ${qs.length} 題，${pass ? '過關！' : '要答對 2 題才過關。回去看看答錯的部分，再試一次'}</span>
-      ${pass ? '' : '<button class="btn primary" id="retry">再試一次</button>'}`;
+      ${!pass ? '<button class="btn primary" id="retry">再試一次</button>' : next ? `<a class="btn primary" href="#/watch/${next.id}">下一個：${esc(next.title)} ›</a>` : ''}`;
     if (pass) complete(item);
-    if (pass && right === qs.length) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    else $('.qbar span', box).focus({ preventScroll: true });
+    $('.qbar span', box).focus({ preventScroll: true });
     if (!pass) $('#retry').onclick = () => { openQuiz(item, true); $('#quiz input').focus({ preventScroll: true }); };
   };
   box.onclick = e => {
@@ -308,10 +321,14 @@ function route() {
   document.title = 'RAGFLIX';
   if (viaLink) window.scrollTo(0, 0); // before rendering: map() scrolls to the current node
   if (page === 'watch' && byId[id]) watch(byId[id]);
-  else if (page === 'map') map();
+  else if (page === 'map') map(id === 'bridge');
   else home();
   renderOverall();
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (page === 'map' ? 'map' : page === 'watch' ? '' : 'home')));
+  document.querySelectorAll('[data-nav]').forEach(a => {
+    const on = a.dataset.nav === (page === 'map' ? 'map' : page === 'watch' ? '' : 'home');
+    a.classList.toggle('on', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   if (!viaLink) window.scrollTo(0, scrolls[location.hash] || 0);
   here = location.hash;
   viaLink = false;
